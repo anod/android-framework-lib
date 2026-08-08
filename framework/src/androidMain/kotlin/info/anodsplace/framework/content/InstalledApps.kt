@@ -1,8 +1,8 @@
 package info.anodsplace.framework.content
 
 import android.content.pm.PackageInfo
-import androidx.collection.ArrayMap
 import androidx.core.content.pm.PackageInfoCompat
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * @author Alex Gavrishev
@@ -41,20 +41,18 @@ interface InstalledApps {
     }
 
     class MemoryCache(private val installedApps: InstalledApps) : InstalledApps {
-        private val cache = ArrayMap<String, Info>()
+        @Volatile
+        private var cache = ConcurrentHashMap<String, Info>()
 
         override fun packageInfo(packageName: String): Info {
-            if (cache.containsKey(packageName)) {
-                return cache[packageName]!!
+            val currentCache = cache
+            return currentCache.computeIfAbsent(packageName) {
+                installedApps.packageInfo(it)
             }
-
-            val info = installedApps.packageInfo(packageName)
-            cache[packageName] = info
-            return info
         }
 
         fun reset() {
-            cache.clear()
+            cache = ConcurrentHashMap()
         }
     }
 
